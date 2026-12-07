@@ -441,7 +441,7 @@ function probeKeyExchange(host, address, deadline) {
       resolve({
         group: 'X25519MLKEM768',
         supported: /handshake failure|alert number 40/i.test(m) ? false : null,
-        error: /handshake failure|alert number 40/i.test(m) ? 'the server did not accept X25519MLKEM768' : 'the test handshake failed',
+        error: /handshake failure|alert number 40/i.test(m) ? 'the server did not accept X25519MLKEM768' : 'could not be tested from here',
       });
     });
   });
@@ -883,6 +883,7 @@ module.exports = async function handler(req, res) {
 
 module.exports.probe = probe;
 module.exports.buildVerdict = buildVerdict;
+module.exports.buildCbom = buildCbom;
 module.exports.normalizeDomain = normalizeDomain;
 module.exports.isPrivateAddress = isPrivateAddress;
 module.exports.aiaIssuerUrls = aiaIssuerUrls;
