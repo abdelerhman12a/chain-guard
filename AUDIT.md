@@ -43,7 +43,7 @@ Each stage is checked before the next one starts. Entries are what the check fou
 - **fixed** The AIA fetcher had no address guard and followed redirects, so a hostile certificate could have aimed it at an internal address. Every hop is now resolved, validated and connected by address.
 - **fixed** The committed probe sat at api/api/check.js with stage-1 bytes while the page calls /api/check. Round 1 recorded this as fixed when it was not: the fixed probe was still a numbered root file. Round 2 caught the false entry. The fixed probe now sits at api/check.js and the stale copies are deleted.
 - **fixed** Internal resolver text reached users. DNS and TLS failures now come back as plain sentences.
-- **fixed** No rate limit and CORS was open to every origin. Now 30 checks in a 60 second window per address (the audit measured 30), and an origin allow-list covering the GitHub Pages site and the Vercel site.
+- **fixed** No rate limit and CORS was open to every origin. Now 30 checks in a 60 second window per address (the audit measured 30), and an origin allow-list covering the GitHub Pages site and the Vercel site. The counter is per serverless instance: it resets when an instance is recycled and is not shared between instances, which is a limit of running with no hosted store.
 - **fixed** The AIA budget could outlast the function limit and return a 504 with no JSON. The probe now runs an 18 second budget, three hops, 2.5 seconds per fetch, and says so when it stops.
 
 ## Stage 5 - Independent audit round 2: defects fixed (7 Dec 2026)
@@ -56,3 +56,11 @@ Each stage is checked before the next one starts. Entries are what the check fou
 - **fixed** The repo served a different build: index.html, app.js, style.css, audit-data.js, AUDIT.md and README.md were stage-1 files, the fixed build existed only as numbered root files, api/api/check.js was byte-identical to stage 1, and the tests sat at tests/tests/. The canonical paths now hold the fixed files, the numbered copies and the stale directory are deleted, and README and this log describe the current build.
 - **fixed** Three statements in the Stage 4 entry were false: the repo path claim, "12 checks a minute" (the code sets 30 in 60 seconds), and the tests claim (tests/tests/test.mjs did not run). Corrected in Stage 4 above.
 - **pass** Re-checked on the live endpoint after deploy: incomplete-chain, expired, wrong.host and untrusted-root on badssl.com, plus google.com and letsencrypt.org, with the timings and the verdict for each recorded in the report for this round.
+
+## Stage 6 - One-page readiness report, and the CBOM claim guarded by a test (7 Dec 2026)
+
+- **pass** Any result can be turned into a one-page readiness report: the verdict, the P-256 CA certificate found, the trust row, the key-exchange row, the leaf expiry, what to ask the CA and by when, the chain as read, and the sources. It is built in the browser from the live result. A ?report=domain link re-runs the check when it is opened, so a shared link never shows a stale verdict.
+- **pass** The report prints on white with the site header, tabs, footer and buttons hidden (A4, 12mm margins, rows kept off page breaks). Checked at a 390x844 phone viewport and in the browser print rules. Page breaks on a physical printer have not been checked.
+- **fixed** The key-exchange row said "the test handshake failed" for a probe that never got an answer. It now says "could not be tested" and gives the reason, so a timeout is not reported as a refusal.
+- **pass** The CBOM claim is now guarded by a committed test. tests/cbom.mjs validates the export against the vendored CycloneDX 1.7 schema plus its spdx, jsf-0.82 and cryptography-defs subschemas with ajv, building the CBOM from a fixed chain so it needs no network. Run: npm install, then node tests/cbom.mjs. It fails when ajv is missing instead of skipping.
+- **note** The rate-limit counter is per serverless instance. A shared counter needs a hosted store, which the no-spend rule rules out, so the limit is documented rather than claimed away.
