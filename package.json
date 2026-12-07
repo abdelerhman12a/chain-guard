@@ -3,5 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "description": "Check whether a domain's TLS chain includes an ECDSA P-256 CA key that Chrome stops trusting on 15 March 2027.",
-  "engines": { "node": "22.x" }
+  "engines": {
+    "node": "22.x"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  },
+  "scripts": {
+    "test": "node tests/test.mjs",
+    "test:cbom": "node tests/cbom.mjs"
+  }
 }
