@@ -332,11 +332,11 @@
       var label = risk === 'breaks' ? 'Breaks' : risk === 'safe' ? 'Clear' : risk === 'inconclusive' ? 'Inconclusive' : 'Error';
       h += '<tr class="' + esc(risk) + '">';
       h += '<td class="dom">' + esc(r.domain) + (r.error ? '<div class="kve">' + esc(r.error) + '</div>' : '') + '</td>';
-      h += '<td><span class="badge ' + esc(risk === 'error' ? 'grey' : risk) + '">' + label + '</span></td>';
-      h += '<td>' + (r.p256 && r.p256.length ? esc(r.p256.join(', ')) : '-') + '</td>';
-      h += '<td>' + esc(r.trust || '-') + '</td>';
-      h += '<td>' + esc(r.expires || '-') + '</td>';
-      h += '<td>' + (risk === 'error' ? '-' : '<a href="?report=' + encodeURIComponent(r.domain) + '">Open</a>') + '</td>';
+      h += '<td data-label="Verdict"><span class="badge ' + esc(risk === 'error' ? 'grey' : risk) + '">' + label + '</span></td>';
+      h += '<td data-label="P-256 CA">' + (r.p256 && r.p256.length ? esc(r.p256.join(', ')) : '-') + '</td>';
+      h += '<td data-label="Trust">' + esc(r.trust || '-') + '</td>';
+      h += '<td data-label="Leaf expires">' + esc(r.expires || '-') + '</td>';
+      h += '<td data-label="Report">' + (risk === 'error' ? '-' : '<a href="?report=' + encodeURIComponent(r.domain) + '">Open</a>') + '</td>';
       h += '</tr>';
     });
     h += '</tbody></table></div>';
