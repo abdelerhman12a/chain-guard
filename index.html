@@ -72,7 +72,7 @@
     <h2>What it does not do</h2>
     <ul>
       <li>It probes from one place, once. A CDN can serve a different chain from another region.</li>
-      <li>It does not test key exchange, so it says nothing about X25519MLKEM768 support.</li>
+      <li>The key-exchange row comes from a third connection that offers X25519MLKEM768 alone, from this one location. A node elsewhere can answer differently, and a slow host may leave it untested.</li>
       <li>It is not a compliance opinion. Read the Chrome Root Program notice before you act.</li>
       <li>It does not change anything on your server. It only reads.</li>
     </ul>
