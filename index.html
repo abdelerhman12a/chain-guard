@@ -26,7 +26,7 @@
 <nav class="tabs" role="tablist">
   <div class="wrap">
     <button class="tab is-active" data-tab="check" role="tab" aria-selected="true">Check</button>
-    <button class="tab" data-tab="batch" role="tab" aria-selected="false">Batch</button>
+    <button class="tab" data-tab="portfolio" role="tab" aria-selected="false">Portfolio</button>
     <button class="tab" data-tab="audit" role="tab" aria-selected="false">Audit log</button>
     <button class="tab" data-tab="about" role="tab" aria-selected="false">About</button>
   </div>
@@ -52,10 +52,15 @@
     <div id="result" class="result" hidden></div>
   </section>
 
-  <section id="panel-batch" class="panel">
-    <p class="lede">Paste one domain per line to check a short list. Each one is a live handshake, so keep it to a handful.</p>
+  <section id="panel-portfolio" class="panel">
+    <p class="lede">Paste the domains you own, one per line, up to 25 per run. Each one is a live handshake, so they run one at a time. The list is kept in this browser only, and you can export the result as CSV.</p>
     <textarea id="batchInput" rows="6" spellcheck="false" placeholder="example.com&#10;shop.example.com&#10;api.example.com"></textarea>
-    <button id="batchGo" class="primary">Check the list</button>
+    <div class="row-actions">
+      <button id="batchGo" class="primary" type="button">Check the list</button>
+      <button id="batchCsv" type="button" disabled>Download CSV</button>
+      <button id="batchClear" type="button">Clear</button>
+    </div>
+    <div id="batchSummary" class="status" hidden></div>
     <div id="batchResult" class="result"></div>
   </section>
 
@@ -90,6 +95,7 @@
 
 <footer class="foot"><div class="wrap">Chain Guard reads public certificate data. Nothing is stored.</div></footer>
 <script src="audit-data.js"></script>
+<script src="csv.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
