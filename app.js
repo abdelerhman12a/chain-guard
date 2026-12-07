@@ -269,47 +269,168 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  /* ---------- batch ---------- */
+  /* ---------- portfolio ---------- */
+  var PORTFOLIO_MAX = 25;
+  var STORE_KEY = 'cg-portfolio';
   var batchGo = $('#batchGo');
   var batchResult = $('#batchResult');
+  var batchSummary = $('#batchSummary');
+  var batchInput = $('#batchInput');
+  var batchCsv = $('#batchCsv');
+  var batchClear = $('#batchClear');
+  var lastRows = [];
 
-  batchGo.addEventListener('click', function () {
-    var list = $('#batchInput').value.split(/[\s,]+/).map(function (s) { return s.trim(); }).filter(Boolean);
-    list = list.filter(function (v, i) { return list.indexOf(v) === i; }).slice(0, 12);
-    if (!list.length) { batchResult.innerHTML = '<p class="status error">Add at least one domain.</p>'; return; }
-    batchGo.disabled = true;
+  function parseList(text) {
+    var seen = {};
+    return text.split(/[\s,;]+/).map(function (s) { return s.trim().toLowerCase(); })
+      .filter(function (v) {
+        if (!v || seen[v]) return false;
+        seen[v] = true;
+        return true;
+      });
+  }
+
+  function loadList() {
+    try { return localStorage.getItem(STORE_KEY) || ''; } catch (e) { return ''; }
+  }
+  function saveList(v) {
+    try { localStorage.setItem(STORE_KEY, v); } catch (e) { /* private mode */ }
+  }
+
+  // The portfolio column has to agree with the verdict: a hostname mismatch is not
+  // an incomplete chain, even though the chain rebuilds fine.
+  function trustShort(v) {
+    if (!v || !v.trust) return '-';
+    var t = v.trust;
+    var code = String(t.code || '');
+    if (t.validated) return 'validates';
+    if (v.risk === 'safe' && t.rebuiltOk) return 'incomplete chain';
+    if (/ALTNAME/.test(code)) return 'hostname mismatch';
+    if (/EXPIRED/.test(code)) return 'expired';
+    if (/SELF_SIGNED|UNABLE_TO_VERIFY_LEAF_SIGNATURE|DEPTH_ZERO/.test(code)) return 'untrusted root';
+    if (/UNABLE_TO_GET_ISSUER_CERT/.test(code)) return 'incomplete chain';
+    return 'does not validate';
+  }
+
+  var csvOf = (window.ChainGuardCsv && window.ChainGuardCsv.of) || function () { return ''; };
+
+  function renderPortfolio(rows) {
+    var counts = { breaks: 0, safe: 0, inconclusive: 0, error: 0 };
+    rows.forEach(function (r) { counts[r.risk || 'error'] += 1; });
+    var parts = [];
+    if (counts.breaks) parts.push(counts.breaks + ' break' + (counts.breaks === 1 ? '' : 's') + ' on 15 Mar 2027');
+    if (counts.safe) parts.push(counts.safe + ' clear');
+    if (counts.inconclusive) parts.push(counts.inconclusive + ' inconclusive');
+    if (counts.error) parts.push(counts.error + ' could not be checked');
+    batchSummary.hidden = false;
+    batchSummary.className = 'status' + (counts.breaks || counts.error ? ' error' : '');
+    batchSummary.textContent = rows.length + ' domain' + (rows.length === 1 ? '' : 's') + ': ' + parts.join(' - ') + '.';
+
+    var h = '<div class="tablewrap"><table class="portfolio"><thead><tr><th>Domain</th><th>Verdict</th><th>P-256 CA</th><th>Trust</th><th>Leaf expires</th><th>Report</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var risk = r.risk || 'error';
+      var label = risk === 'breaks' ? 'Breaks' : risk === 'safe' ? 'Clear' : risk === 'inconclusive' ? 'Inconclusive' : 'Error';
+      h += '<tr class="' + esc(risk) + '">';
+      h += '<td class="dom">' + esc(r.domain) + (r.error ? '<div class="kve">' + esc(r.error) + '</div>' : '') + '</td>';
+      h += '<td><span class="badge ' + esc(risk === 'error' ? 'grey' : risk) + '">' + label + '</span></td>';
+      h += '<td>' + (r.p256 && r.p256.length ? esc(r.p256.join(', ')) : '-') + '</td>';
+      h += '<td>' + esc(r.trust || '-') + '</td>';
+      h += '<td>' + esc(r.expires || '-') + '</td>';
+      h += '<td>' + (risk === 'error' ? '-' : '<a href="?report=' + encodeURIComponent(r.domain) + '">Open</a>') + '</td>';
+      h += '</tr>';
+    });
+    h += '</tbody></table></div>';
+    h += '<p class="fine">Each row was read live, once, from this serverless probe. A CDN can serve a different chain elsewhere. Open a row for the one-page report you can print or send.</p>';
+    batchResult.innerHTML = h;
+    batchCsv.disabled = !rows.length;
+  }
+
+  function runPortfolio(list) {
     var rows = [];
+    lastRows = rows;
+    batchGo.disabled = true;
+    batchCsv.disabled = true;
+    batchResult.innerHTML = '';
+    batchSummary.hidden = true;
     var i = 0;
     function next() {
       if (i >= list.length) {
-        var html = '<table><thead><tr><th>Domain</th><th>Result</th><th>P-256 CA</th></tr></thead><tbody>';
-        rows.forEach(function (r) {
-          html += '<tr><td>' + esc(r.domain) + '</td><td>' + esc(r.label) + '</td><td>' + esc(r.ca) + '</td></tr>';
-        });
-        html += '</tbody></table>';
-        batchResult.innerHTML = html;
         batchGo.disabled = false;
+        renderPortfolio(rows);
         return;
       }
       var d = list[i++];
-      batchResult.innerHTML = '<p class="status">Checking ' + esc(d) + ' (' + i + '/' + list.length + ') ...</p>';
+      batchSummary.hidden = false;
+      batchSummary.className = 'status';
+      batchSummary.textContent = 'Checking ' + d + ' (' + i + ' of ' + list.length + ') ...';
       fetch(API_BASE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ domain: d }) })
         .then(function (r) { return r.json(); })
         .then(function (data) {
-          if (data && data.ok) {
+          if (data && data.ok === true) {
+            var v = data.verdict;
             rows.push({
-              domain: d,
-              label: data.verdict.risk === 'breaks' ? 'Breaks 15 Mar 2027' : data.verdict.risk === 'safe' ? 'No P-256 CA' : 'Inconclusive',
-              ca: data.verdict.affectedCAs.map(function (c) { return c.cn; }).join(', ') || '-'
+              domain: data.domain || d,
+              risk: v.risk,
+              headline: v.headline,
+              p256: (v.affectedCAs || []).map(function (c) { return c.cn; }),
+              trust: trustShort(v),
+              expires: data.chain && data.chain[0] ? fmtDate(data.chain[0].validTo) : '',
+              caCount: v.caCount,
+              checkedAt: data.checkedAt
             });
           } else {
-            rows.push({ domain: d, label: 'Error: ' + ((data && data.error) || 'failed'), ca: '-' });
+            rows.push({ domain: d, risk: 'error', error: (data && data.error) || 'the check failed' });
           }
         })
-        .catch(function () { rows.push({ domain: d, label: 'Network error', ca: '-' }); })
+        .catch(function (err) {
+          rows.push({ domain: d, risk: 'error', error: 'network error' + (err && err.message ? ': ' + err.message : '') });
+        })
         .then(next);
     }
     next();
+  }
+
+  batchInput.value = loadList();
+  batchGo.addEventListener('click', function () {
+    var list = parseList(batchInput.value);
+    if (!list.length) {
+      batchSummary.hidden = false;
+      batchSummary.className = 'status error';
+      batchSummary.textContent = 'Add at least one domain.';
+      return;
+    }
+    var capped = list.slice(0, PORTFOLIO_MAX);
+    var note = list.length > PORTFOLIO_MAX ? 'Only the first ' + PORTFOLIO_MAX + ' domains were checked (the limit per run).' : '';
+    saveList(capped.join('\n'));
+    runPortfolio(capped);
+    if (note) {
+      setTimeout(function () {
+        var extra = document.createElement('p');
+        extra.className = 'fine';
+        extra.textContent = note;
+        batchResult.appendChild(extra);
+      }, 0);
+    }
+  });
+
+  batchCsv.addEventListener('click', function () {
+    if (!lastRows.length) return;
+    var blob = new Blob([csvOf(lastRows)], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'chain-guard-portfolio-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  });
+
+  batchClear.addEventListener('click', function () {
+    batchInput.value = '';
+    saveList('');
+    batchResult.innerHTML = '';
+    batchSummary.hidden = true;
+    batchCsv.disabled = true;
+    lastRows = [];
   });
 
   /* ---------- audit log ---------- */
