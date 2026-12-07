@@ -19,7 +19,7 @@ plus what to ask the CA for instead.
 
 ## Portfolio
 
-The **Portfolio** tab takes up to 25 domains, checks them one at a time, and shows verdict, P-256 CA, trust and leaf expiry per row, with a link to each one-page report and a CSV export. The list stays in your browser; the probe stores nothing.
+The **Portfolio** tab takes up to 25 domains, checks them one at a time, and shows verdict, P-256 CA, trust and leaf expiry per row, with a link to each one-page report and a CSV export. The list stays in your browser; the probe stores nothing. Below 620px wide the table becomes one card per domain, so nothing scrolls sideways on a phone.
 
 ## One-page report
 
