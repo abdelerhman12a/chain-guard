@@ -76,7 +76,8 @@ button:disabled { opacity: .55; cursor: progress; }
 .examples { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; color: var(--muted); font-size: 13px; }
 .chip {
   appearance: none; background: var(--panel-2); color: #bcd2f2; border: 1px solid var(--line);
-  border-radius: 999px; padding: 6px 11px; font: inherit; font-size: 13px; cursor: pointer;
+  border-radius: 999px; padding: 0 14px; min-height: 44px; display: inline-flex; align-items: center;
+  font: inherit; font-size: 13px; cursor: pointer;
 }
 .status { margin-top: 18px; scroll-margin-top: 64px; color: var(--muted); font-size: 14px; }
 .status.error { color: var(--bad); }
