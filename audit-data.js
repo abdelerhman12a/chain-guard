@@ -45,7 +45,7 @@ window.CHAIN_GUARD_AUDIT = [
     stage: 'Stage 4 - Independent audit round 1: defects fixed',
     when: '7 Dec 2026',
     items: [
-      { tag: 'fixed', text: 'Blocker: CA Issuers (AIA) following never ran. Node hands back an object keyed "CA Issuers - URI", not a string, so the parser returned nothing and the page claimed chains "stop there" when they did not. Fixed with tests for both shapes; google.com now reaches GlobalSign Root CA, letsencrypt.org reaches ISRG Root X1.' },
+      { tag: 'fixed', text: 'Blocker: CA Issuers (AIA) following never ran. Node hands back an object keyed "CA Issuers - URI", not a string, so the parser returned nothing and the page claimed chains "stop there" when they did not. Fixed with a regression test for both shapes in tests/test.mjs (run with node tests/test.mjs); google.com now reaches GlobalSign Root CA, letsencrypt.org reaches ISRG Root X1.' },
       { tag: 'fixed', text: 'Certificates were labelled "sent by server" even when Node took them from the local trust store. A second handshake with an empty trust store now gives the chain the server actually sent.' },
       { tag: 'fixed', text: 'A chain that does not validate could come back green. The verdict now carries a trust row, and the probe rebuilds the chain, checks every signature and compares the root with the trust store, so missing intermediates and an untrusted root are different answers.' },
       { tag: 'fixed', text: 'On a phone the verdict header sat under the sticky tab bar; the scroll offset was on the wrong element.' },
@@ -53,10 +53,24 @@ window.CHAIN_GUARD_AUDIT = [
       { tag: 'fixed', text: 'The private-address guard could be bypassed with IPv4-mapped IPv6, NAT64 and 6to4, and missed benchmarking, documentation and multicast ranges. Addresses are expanded to eight groups before classification, with a test per case.' },
       { tag: 'fixed', text: 'The guard validated one DNS answer and then connected by name, which resolves again. The probe now connects to the address it validated, keeping the hostname as SNI, and tries each validated address.' },
       { tag: 'fixed', text: 'The AIA fetcher had no address guard and followed redirects, so a hostile certificate could have aimed it at an internal address. Every hop is now resolved, validated and connected by address.' },
-      { tag: 'fixed', text: 'The committed probe sat at api/api/check.js while the page calls /api/check. Repo path now matches the deployed function.' },
+      { tag: 'fixed', text: 'The committed probe sat at api/api/check.js with stage-1 bytes while the page calls /api/check. Round 1 recorded this as fixed when it was not: the fixed probe was still a numbered root file. Round 2 caught the false entry. The fixed probe now sits at api/check.js and the stale copies are deleted.' },
       { tag: 'fixed', text: 'Internal resolver text reached users. DNS and TLS failures now come back as plain sentences.' },
-      { tag: 'fixed', text: 'No rate limit and CORS was open to every origin. Now 12 checks a minute per address, and an origin allow-list covering the GitHub Pages site and the Vercel site.' },
+      { tag: 'fixed', text: 'No rate limit and CORS was open to every origin. Now 30 checks in a 60 second window per address (the audit measured 30), and an origin allow-list covering the GitHub Pages site and the Vercel site.' },
       { tag: 'fixed', text: 'The AIA budget could outlast the function limit and return a 504 with no JSON. The probe now runs an 18 second budget, three hops, 2.5 seconds per fetch, and says so when it stops.' }
+    ]
+  },
+  {
+    stage: 'Stage 5 - Independent audit round 2: defects fixed',
+    when: '7 Dec 2026',
+    items: [
+      { tag: 'fixed', text: 'False green. wrong.host.badssl.com came back green ("no P-256 CA key") and reported a missing intermediate, when the real failure was a hostname mismatch the API itself had reported as validated:false with the chain rebuilding fine. The incomplete-chain branch now runs only when the trust error is UNABLE_TO_GET_ISSUER_CERT or UNABLE_TO_VERIFY_LEAF_SIGNATURE. Every other trust error shows the trust row and stays inconclusive. Regression tests cover hostname mismatch, expiry, missing intermediate and untrusted root.' },
+      { tag: 'fixed', text: 'Timeout regression. Three connections each had a 6 second timeout and no retry, so incomplete-chain.badssl.com answered 1 time in 4 and expired.badssl.com 0 in 4. One 18 second budget now covers the whole check, a timed-out handshake is retried once, the key-exchange test is skipped when the first connection used most of the budget, and a 25 second hard stop returns JSON instead of a 504.' },
+      { tag: 'fixed', text: 'The About tab said the check does not test key exchange while every result showed a key-exchange row. Corrected to describe the third connection, and that a slow host can leave it untested.' },
+      { tag: 'fixed', text: 'A 429 now carries Retry-After: 60. The counter is per instance: it holds for the life of a serverless instance, resets when the instance is recycled, and is not shared between instances. A shared counter needs a store this project does not have.' },
+      { tag: 'fixed', text: 'The example domain chips were about 27px tall. They are now a 44px tap target.' },
+      { tag: 'fixed', text: 'The repo served a different build: index.html, app.js, style.css, audit-data.js, AUDIT.md and README.md were stage-1 files, the fixed build existed only as numbered root files, api/api/check.js was byte-identical to stage 1, and the tests sat at tests/tests/. The canonical paths now hold the fixed files, the numbered copies and the stale directory are deleted, and README and this log describe the current build.' },
+      { tag: 'fixed', text: 'Three statements in the Stage 4 entry were false: the repo path claim, "12 checks a minute" (the code sets 30 in 60 seconds), and the tests claim (tests/tests/test.mjs did not run). Corrected in Stage 4 above.' },
+      { tag: 'pass', text: 'Re-checked on the live endpoint after deploy: incomplete-chain, expired, wrong.host and untrusted-root on badssl.com, plus google.com and letsencrypt.org, with the timings and the verdict for each recorded in the report for this round.' }
     ]
   }
 ];
