@@ -52,7 +52,7 @@
     statusEl.className = 'status' + (isError ? ' error' : '');
   }
 
-  function check(domain) {
+  function check(domain, asReport) {
     setStatus('Reading the certificate chain for ' + domain + ' ...');
     resultEl.hidden = true;
     goBtn.disabled = true;
@@ -69,6 +69,7 @@
         }
         setStatus('');
         render(data);
+        if (asReport) showReport(data, true);
       })
       .catch(function (err) {
         setStatus('Could not reach the checker (' + (err && err.message ? err.message : 'network error') + ').', true);
@@ -102,7 +103,7 @@
         ? 'accepted (TLS 1.3)'
         : kx.supported === false
           ? 'not accepted: ' + (kx.error || 'the server refused the group')
-          : 'not tested: ' + (kx.error || 'no answer');
+          : 'could not be tested: ' + (kx.error || 'no answer');
       var kxBadge = kx.supported === true ? 'safe' : kx.supported === false ? 'inconclusive' : 'grey';
       html += '<div class="cert"><div class="row1"><div><div class="cn">Key exchange: X25519MLKEM768</div><div class="role">' + esc(kxText) + '</div></div><span class="badge ' + kxBadge + '">' + (kx.supported === true ? 'hybrid PQ' : 'check') + '</span></div></div>';
     }
@@ -137,6 +138,8 @@
       html += '</ul>';
     }
 
+    html += '<p><button class="primary" id="makeReport" type="button">One-page report</button></p>';
+
     if (data.cbom) {
       html += '<h4>Machine-readable output</h4>';
       html += '<p class="lede">A CycloneDX 1.7 cryptographically-relevant bill of materials for this chain, validated against the official 1.7 schema.</p>';
@@ -150,6 +153,8 @@
 
     resultEl.innerHTML = html;
     resultEl.hidden = false;
+    var mk = document.getElementById('makeReport');
+    if (mk) mk.addEventListener('click', function () { showReport(data); });
     var dl = document.getElementById('dlCbom');
     if (dl) {
       dl.addEventListener('click', function () {
@@ -177,6 +182,92 @@
       check(chip.dataset.domain);
     });
   });
+
+  /* ---------- one-page report ---------- */
+  var reportEl = $('#reportView');
+  var panels = $$('.panel');
+
+  function fact(label, value) {
+    return '<tr><th scope="row">' + esc(label) + '</th><td>' + value + '</td></tr>';
+  }
+
+  function showReport(data, fromLink) {
+    var v = data.verdict;
+    var caName = data.chain && data.chain[0] && data.chain[0].issuer ? data.chain[0].issuer : 'your certificate authority';
+    var leaf = data.chain && data.chain[0] ? data.chain[0] : null;
+    var p256 = (v.affectedCAs || []).map(function (c) { return c.cn; });
+    var trustText = v.trust
+      ? (v.trust.validated
+          ? 'validates against the public trust store'
+          : (v.trust.rebuiltOk
+              ? 'the server does not send every certificate; the chain was rebuilt from CA Issuers links and does verify'
+              : 'does not validate: ' + esc(v.trust.reason || 'the chain did not validate')))
+      : 'not reported';
+
+    var h = '';
+    h += '<div class="report-bar">';
+    h += '<button class="primary" id="printReport" type="button">Print or save as PDF</button>';
+    h += '<button id="copyReportLink" type="button">Copy link</button>';
+    h += '<button id="closeReport" type="button">Back</button>';
+    h += '</div>';
+    h += '<article class="sheet">';
+    h += '<header class="sheet-head"><div class="sheet-brand">Chain Guard</div>';
+    h += '<h1>P-256 CA readiness report</h1>';
+    h += '<div class="sheet-domain">' + esc(data.domain) + '</div>';
+    h += '<div class="sheet-when">Checked ' + esc(new Date(data.checkedAt).toISOString().slice(0, 16).replace('T', ' ') + ' UTC') +
+         ' &middot; ' + esc(v.daysLeft) + ' days until 15 March 2027</div></header>';
+    h += '<div class="sheet-verdict ' + esc(v.risk) + '"><span class="badge ' + esc(v.risk) + '">' +
+         (v.risk === 'breaks' ? 'Breaks 15 Mar 2027' : v.risk === 'safe' ? 'No P-256 CA' : 'Inconclusive') + '</span><p>' + esc(v.headline) + '</p></div>';
+    h += '<table class="sheet-facts">';
+    h += fact('Verdict', esc(v.risk === 'breaks' ? 'This chain breaks in Chrome on 15 March 2027' : v.risk === 'safe' ? 'No P-256 CA key in this chain' : 'Inconclusive'));
+    h += fact('P-256 CA certificate', p256.length ? '<b>yes</b> - ' + esc(p256.join(', ')) : 'none found');
+    h += fact('Trust', trustText);
+    h += fact('Key exchange (X25519MLKEM768)', esc(data.keyExchange && data.keyExchange.supported === true ? 'accepted' : data.keyExchange && data.keyExchange.supported === false ? 'not accepted: ' + (data.keyExchange.error || 'refused') : 'could not be tested' + (data.keyExchange && data.keyExchange.error ? ': ' + data.keyExchange.error : '')));
+    h += fact('Leaf certificate expires', esc(leaf ? fmtDate(leaf.validTo) : '-'));
+    h += fact('CA certificates read', esc(v.caCount));
+    h += '</table>';
+    h += '<h2>What to ask your CA</h2><ol class="asks">';
+    v.recommendations.forEach(function (r) { h += '<li>' + esc(r) + '</li>'; });
+    h += '</ol>';
+    h += '<p class="bywhen"><b>By when:</b> at your next renewal, and no later than 15 March 2027 (Chrome 164 and later).';
+    if (leaf && leaf.validTo) h += ' This certificate expires ' + esc(fmtDate(leaf.validTo)) + ', so that renewal is the natural place to ask.';
+    h += '</p>';
+    h += '<p class="bywhen"><b>Who to ask:</b> ' + esc(caName) + ' (the issuer on the certificate this server sent).</p>';
+    h += '<h2>Chain as read from the server</h2><table class="sheet-chain"><thead><tr><th>Certificate</th><th>Role</th><th>Key</th><th>Valid to</th></tr></thead><tbody>';
+    data.chain.forEach(function (c) {
+      h += '<tr' + (c.isP256CA ? ' class="bad"' : '') + '><td>' + esc(c.cn || c.subject) + '</td><td>' + esc(c.role) + '</td><td>' + esc(c.keyLabel) + '</td><td>' + esc(fmtDate(c.validTo)) + '</td></tr>';
+    });
+    h += '</tbody></table>';
+    h += '<footer class="sheet-foot">Read live from a TLS handshake on ' + esc(fmtDate(data.checkedAt)) + '. Sources: Google Security Blog, 3 Dec 2026; Chrome Root Program notice to the CCADB, 3 Dec 2026. One probe from one location, once; a CDN can serve a different chain elsewhere. Not a compliance opinion.</footer>';
+    h += '</article>';
+
+    reportEl.innerHTML = h;
+    reportEl.hidden = false;
+    panels.forEach(function (p) { p.classList.remove('is-active'); });
+    document.body.classList.add('reporting');
+    if (!fromLink) {
+      try { history.replaceState(null, '', '?report=' + encodeURIComponent(data.domain)); } catch (e) {}
+    }
+    document.title = data.domain + ' - P-256 CA readiness report';
+    $('#printReport').addEventListener('click', function () { window.print(); });
+    $('#copyReportLink').addEventListener('click', function () {
+      var url = location.origin + location.pathname + '?report=' + encodeURIComponent(data.domain);
+      var btn = this;
+      function done() { btn.textContent = 'Link copied'; setTimeout(function () { btn.textContent = 'Copy link'; }, 2000); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link', url); });
+      else window.prompt('Copy this link', url);
+    });
+    $('#closeReport').addEventListener('click', function () {
+      reportEl.hidden = true;
+      reportEl.innerHTML = '';
+      document.body.classList.remove('reporting');
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      document.title = 'Chain Guard - P-256 certificate check for 15 March 2027';
+      $('#panel-check').classList.add('is-active');
+      $$('.tab').forEach(function (b) { var on = b.dataset.tab === 'check'; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   /* ---------- batch ---------- */
   var batchGo = $('#batchGo');
@@ -234,6 +325,13 @@
       html += '</ul></article>';
     });
     auditEl.innerHTML = html;
+  }
+
+  var reportParam = null;
+  try { reportParam = new URLSearchParams(location.search).get('report'); } catch (e) {}
+  if (reportParam) {
+    $('#domain').value = reportParam;
+    check(reportParam, true);
   }
 
   $('#daysLeft').textContent = daysLeft();
