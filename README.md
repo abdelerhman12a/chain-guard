@@ -14,6 +14,12 @@ plus what to ask the CA for instead.
 - `audit-data.js` / `AUDIT.md` - the audit log shown in the app. `AUDIT.md` is generated from `audit-data.js`.
 - `tests/test.mjs` - offline regression tests for input handling, the address guard, AIA parsing and the verdict rules: `node tests/test.mjs` (51 cases).
 - `tests/cbom.mjs` - validates the CycloneDX 1.7 CBOM against the official schema: `npm install`, then `node tests/cbom.mjs`.
+- `tests/csv.mjs` - checks the portfolio CSV escaping: `node tests/csv.mjs`.
+- `csv.js` - the portfolio CSV writer, shared by the page and the test.
+
+## Portfolio
+
+The **Portfolio** tab takes up to 25 domains, checks them one at a time, and shows verdict, P-256 CA, trust and leaf expiry per row, with a link to each one-page report and a CSV export. The list stays in your browser; the probe stores nothing.
 
 ## One-page report
 
