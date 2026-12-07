@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Chain Guard - P-256 certificate check for 15 March 2027</title>
+<meta name="description" content="Check whether a domain's TLS chain includes an ECDSA P-256 CA key that Chrome will stop trusting on 15 March 2027.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128274;</text></svg>">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">CG</span>
+      <div>
+        <h1>Chain Guard</h1>
+        <p class="sub">Does a domain's TLS chain include a P-256 CA key that Chrome stops trusting?</p>
+      </div>
+    </div>
+    <div class="deadline" id="deadline"><strong id="daysLeft">-</strong><span>days until 15 Mar 2027</span></div>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <div class="wrap">
+    <button class="tab is-active" data-tab="check" role="tab" aria-selected="true">Check</button>
+    <button class="tab" data-tab="batch" role="tab" aria-selected="false">Batch</button>
+    <button class="tab" data-tab="audit" role="tab" aria-selected="false">Audit log</button>
+    <button class="tab" data-tab="about" role="tab" aria-selected="false">About</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <section id="panel-check" class="panel is-active">
+    <form id="checkForm" class="checker" autocomplete="off">
+      <label class="sr-only" for="domain">Domain</label>
+      <input id="domain" name="domain" type="text" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="example.com" required>
+      <button type="submit" id="go">Check</button>
+    </form>
+    <div class="examples">
+      <span>Try:</span>
+      <button class="chip" data-domain="google.com">google.com</button>
+      <button class="chip" data-domain="letsencrypt.org">letsencrypt.org</button>
+      <button class="chip" data-domain="github.com">github.com</button>
+    </div>
+    <div id="status" class="status" hidden></div>
+    <div id="result" class="result" hidden></div>
+  </section>
+
+  <section id="panel-batch" class="panel">
+    <p class="lede">Paste one domain per line to check a short list. Each one is a live handshake, so keep it to a handful.</p>
+    <textarea id="batchInput" rows="6" spellcheck="false" placeholder="example.com&#10;shop.example.com&#10;api.example.com"></textarea>
+    <button id="batchGo" class="primary">Check the list</button>
+    <div id="batchResult" class="result"></div>
+  </section>
+
+  <section id="panel-audit" class="panel">
+    <p class="lede">Every stage of this build is checked before the next one starts. This is what the checks caught and what changed because of them.</p>
+    <div id="auditList"></div>
+  </section>
+
+  <section id="panel-about" class="panel">
+    <h2>What this checks</h2>
+    <p>On 3 December 2026 the Chrome Root Program said Chrome plans to reject TLS server certificates that chain to a CA certificate using an ECDSA P-256 key, from 15 March 2027 (Chrome 164 and later). The rule covers roots and subordinate CAs, including cross-certificates. Leaf (subscriber) keys are not affected by the rule itself.</p>
+    <p>Chain Guard opens a TLS connection to the domain you enter, reads the chain the server actually sends, then follows the CA Issuers links up toward the root. Every CA certificate in that chain is checked for a P-256 key.</p>
+    <h2>What it does not do</h2>
+    <ul>
+      <li>It probes from one place, once. A CDN can serve a different chain from another region.</li>
+      <li>It does not test key exchange, so it says nothing about X25519MLKEM768 support.</li>
+      <li>It is not a compliance opinion. Read the Chrome Root Program notice before you act.</li>
+      <li>It does not change anything on your server. It only reads.</li>
+    </ul>
+    <h2>Sources</h2>
+    <ul class="links">
+      <li><a href="https://blog.google/security/keeping-https-connections-safe-in-chrome/" target="_blank" rel="noopener">Google Security Blog, 3 Dec 2026: Keeping HTTPS Connections Safe in Chrome</a></li>
+      <li><a href="https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o" target="_blank" rel="noopener">Chrome Root Program notice to the CCADB, 3 Dec 2026</a></li>
+      <li><a href="https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf" target="_blank" rel="noopener">NIST IR 8547, Transition to Post-Quantum Cryptography Standards (Oct 2026)</a></li>
+    </ul>
+    <p class="fine">Free to use. No account, no tracking, no cost.</p>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap">Chain Guard reads public certificate data. Nothing is stored.</div></footer>
+<script src="audit-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
