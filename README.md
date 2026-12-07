@@ -13,6 +13,11 @@ plus what to ask the CA for instead.
 - `index.html`, `style.css`, `app.js` - the page. No framework, no build step, phone first.
 - `audit-data.js` / `AUDIT.md` - the audit log shown in the app. `AUDIT.md` is generated from `audit-data.js`.
 - `tests/test.mjs` - offline regression tests for input handling, the address guard, AIA parsing and the verdict rules: `node tests/test.mjs` (51 cases).
+- `tests/cbom.mjs` - validates the CycloneDX 1.7 CBOM against the official schema: `npm install`, then `node tests/cbom.mjs`.
+
+## One-page report
+
+Any result has a **One-page report** button, and `?report=example.com` opens one directly. The page is built in the browser from the live result, prints on white (A4), and states what to ask the CA, who to ask, and by when. A shared link re-runs the check when it is opened, so it never shows a stale verdict.
 
 ## Limits
 
