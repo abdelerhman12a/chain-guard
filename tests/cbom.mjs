@@ -29,10 +29,23 @@ try {
 const dir = path.join(import.meta.dirname, 'schema');
 const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
 
+// The three subschemas are vendored (small). The main 1.7 schema is 315 KB, which the
+// repo keeps out of the tree; it is fetched from the CycloneDX specification repo when
+// the vendored copy is absent. Everything else in this test runs offline.
+const BOM_URL = 'https://raw.githubusercontent.com/CycloneDX/specification/master/schema/bom-1.7.schema.json';
+async function readBom() {
+  const local = path.join(dir, 'bom-1.7.schema.json');
+  if (fs.existsSync(local)) return JSON.parse(fs.readFileSync(local, 'utf8'));
+  console.log('note: tests/schema/bom-1.7.schema.json is not vendored; fetching it from ' + BOM_URL);
+  const r = await fetch(BOM_URL);
+  if (!r.ok) throw new Error('could not fetch the CycloneDX 1.7 schema: HTTP ' + r.status);
+  return r.json();
+}
+
 const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false });
 addFormats(ajv);
 for (const f of ['spdx.schema.json', 'jsf-0.82.schema.json', 'cryptography-defs.schema.json']) ajv.addSchema(read(f));
-const validate = ajv.compile(read('bom-1.7.schema.json'));
+const validate = ajv.compile(await readBom());
 
 const chain = [
   {
